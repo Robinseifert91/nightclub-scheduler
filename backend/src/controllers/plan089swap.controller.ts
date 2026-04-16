@@ -5,6 +5,7 @@ import {
   createNotificationForMany,
   createNotificationForAdmins,
 } from '../services/notification.service';
+import { getDashboardStats } from './schedule.controller';
 
 const prisma = new PrismaClient();
 

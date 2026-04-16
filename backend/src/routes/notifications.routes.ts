@@ -74,29 +74,18 @@ router.get('/unread-count', async (req: Request, res: Response) => {
 
   const total = unread.length;
 
-  const requestingRole = (req as any).user?.role ?? 'EMPLOYEE';
-
   // Map notification types to nav sections
   const bySection: Record<string, number> = {
     swap: 0,
     profile: 0,
     dashboard: 0,
     calendar: 0,
-    requests: 0,
   };
 
   for (const n of unread) {
     switch (n.type) {
       case 'SWAP_REQUEST':
       case 'SWAP_ACCEPTED':
-        // Admins: goes to "Anfragen" page. Employees: goes to "Tausch"
-        if (requestingRole === 'ADMIN') {
-          bySection.requests++;
-          bySection.dashboard++;
-        } else {
-          bySection.swap++;
-        }
-        break;
       case 'SWAP_APPROVED':
       case 'SWAP_REJECTED':
         bySection.swap++;
@@ -106,7 +95,6 @@ router.get('/unread-count', async (req: Request, res: Response) => {
         bySection.profile++;
         break;
       case 'VACATION_REQUEST':
-        bySection.requests++;
         bySection.dashboard++;
         break;
       case 'SCHEDULE_CHANGE':
@@ -116,15 +104,6 @@ router.get('/unread-count', async (req: Request, res: Response) => {
       default:
         bySection.dashboard++;
     }
-  }
-
-  // For admins: requests badge = actual pending request count (not just notifications)
-  if (requestingRole === 'ADMIN') {
-    const [pendingVacations, pendingSwaps] = await Promise.all([
-      prisma.vacationRequest.count({ where: { status: 'PENDING_APPROVAL' } }),
-      prisma.plan089SwapRequest.count({ where: { status: { in: ['PENDING', 'ACCEPTED'] } } }),
-    ]);
-    bySection.requests = pendingVacations + pendingSwaps;
   }
 
   return res.json({ total, bySection });
@@ -162,9 +141,8 @@ router.put('/read-section', async (req: Request, res: Response) => {
   const typeMap: Record<string, string[]> = {
     swap: ['SWAP_REQUEST', 'SWAP_ACCEPTED', 'SWAP_APPROVED', 'SWAP_REJECTED'],
     profile: ['VACATION_APPROVED', 'VACATION_REJECTED'],
-    dashboard: ['VACATION_REQUEST', 'SWAP_REQUEST', 'SWAP_ACCEPTED', 'SCHEDULE_CHANGE', 'GENERAL'],
+    dashboard: ['VACATION_REQUEST', 'SCHEDULE_CHANGE', 'GENERAL'],
     calendar: ['SCHEDULE_CHANGE'],
-    requests: ['SWAP_REQUEST', 'SWAP_ACCEPTED', 'VACATION_REQUEST'],
   };
 
   const types = typeMap[section];
@@ -178,3 +156,5 @@ router.put('/read-section', async (req: Request, res: Response) => {
 });
 
 export default router;
+
+// Wallah Test für Git
