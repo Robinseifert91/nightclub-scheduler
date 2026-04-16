@@ -1,0 +1,28 @@
+# Abhängigkeiten (werden per "npm install" neu geladen, nicht hochladen)
+node_modules/
+
+# Umgebungsvariablen (Passwörter, Secrets - NIEMALS hochladen)
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Build-Ausgaben
+dist/
+build/
+.next/
+
+# Logs
+*.log
+npm-debug.log*
+
+# TypeScript Cache
+*.tsbuildinfo
+
+# Betriebssystem-Dateien
+.DS_Store
+Thumbs.db
+
+# IDE-Dateien
+.vscode/
+.idea/

@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  EMPLOYEE
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+  PREFERRED
+}
+
+enum ScheduleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  CONFIRMED
+  DECLINED
+  SWAPPED
+}
+
+enum SwapStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum EmploymentType {
+  MINIJOB
+  FEST
+}
+
+enum VacationRequestStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum NotificationType {
+  VACATION_REQUEST
+  VACATION_APPROVED
+  VACATION_REJECTED
+  SWAP_REQUEST
+  SWAP_ACCEPTED
+  SWAP_APPROVED
+  SWAP_REJECTED
+  SCHEDULE_CHANGE
+  GENERAL
+}
+
+enum WeekendPreference {
+  NONE
+  MAX_ONE
+  PREFER_SAT
+  PREFER_SUN
+}
+
+model User {
+  id                String            @id @default(cuid())
+  email             String            @unique
+  password          String
+  name              String
+  firstName         String            @default("")
+  lastName          String            @default("")
+  status            String            @default("Aktiv")
+  statusFrom        DateTime?
+  statusUntil       DateTime?
+  phone             String?
+  role              UserRole          @default(EMPLOYEE)
+  isActive          Boolean           @default(true)
+  employmentType    EmploymentType    @default(MINIJOB)
+  minShiftsPerWeek  Int?
+  maxShiftsPerWeek  Int?
+  weekendPreference WeekendPreference @default(NONE)
+  pairWith          String[]
+  positions        Position[]    @relation("UserPositions")
+  availabilities   Availability[]
+  assignments      Assignment[]
+  swapRequestsFrom   SwapRequest[]       @relation("SwapFrom")
+  swapRequestsTo     SwapRequest[]       @relation("SwapTo")
+  fairnessStats      FairnessStats?
+  plan089Assignments Plan089Assignment[] @relation("Plan089Assignments")
+  plan089SwapFrom Plan089SwapRequest[] @relation("P089SwapFrom")
+  plan089SwapTo   Plan089SwapRequest[] @relation("P089SwapTo")
+  pushSubscriptions  PushSubscription[]
+  vacationRequests   VacationRequest[]
+  notifications      Notification[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, endpoint])
+  @@index([userId])
+}
+
+model Position {
+  id                   String      @id @default(cuid())
+  name                 String      @unique
+  color                String      @default("#6366f1")
+  minPerShift          Int         @default(1)
+  maxPerShift          Int         @default(5)
+  requiredStaffNormal  Int         @default(1)
+  requiredStaffHoliday Int         @default(1)
+  excludeOnHoliday     Boolean     @default(false)
+  users                User[]      @relation("UserPositions")
+  shiftSlots           ShiftSlot[]
+}
+
+model Availability {
+  id                  String             @id @default(cuid())
+  userId              String
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date                DateTime           @db.Date
+  status              AvailabilityStatus
+  preferredPositionId String?
+  preferredPartnerId  String?
+  preferredBar        String?
+  shiftPreference     String?
+  notes               String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@unique([userId, date])
+  @@index([date])
+}
+
+model WeeklySchedule {
+  id          String         @id @default(cuid())
+  weekStart   DateTime       @db.Date
+  weekEnd     DateTime       @db.Date
+  status      ScheduleStatus @default(DRAFT)
+  score       Float?
+  notes       String?
+  shifts      Shift[]
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([weekStart])
+}
+
+model Shift {
+  id          String         @id @default(cuid())
+  scheduleId  String
+  schedule    WeeklySchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  date        DateTime       @db.Date
+  startTime   String
+  endTime     String
+  name        String
+  slots       ShiftSlot[]
+  assignments Assignment[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([date])
+  @@index([scheduleId])
+}
+
+model ShiftSlot {
+  id          String      @id @default(cuid())
+  shiftId     String
+  shift       Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  positionId  String
+  position    Position    @relation(fields: [positionId], references: [id])
+  required    Int         @default(1)
+  assignments Assignment[]
+}
+
+model Assignment {
+  id           String           @id @default(cuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shiftId      String
+  shift        Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  slotId       String
+  slot         ShiftSlot        @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  status       AssignmentStatus @default(ASSIGNED)
+  score        Float?
+  isManual     Boolean          @default(false)
+  notes        String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  swapRequests SwapRequest[]
+
+  @@unique([userId, shiftId])
+  @@index([shiftId])
+  @@index([userId])
+}
+
+model SwapRequest {
+  id           String     @id @default(cuid())
+  fromUserId   String
+  fromUser     User       @relation("SwapFrom", fields: [fromUserId], references: [id])
+  toUserId     String?
+  toUser       User?      @relation("SwapTo", fields: [toUserId], references: [id])
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  status       SwapStatus @default(PENDING)
+  reason       String?
+  adminNote    String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model FairnessStats {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalShifts       Int      @default(0)
+  weekendShifts     Int      @default(0)
+  lastShiftDate     DateTime?
+  avgShiftsPerMonth Float    @default(0)
+  updatedAt         DateTime @updatedAt
+}
+
+model Holiday {
+  id    String   @id @default(cuid())
+  date  DateTime @db.Date
+  name  String
+  state String?
+
+  @@unique([date, state])
+  @@index([date])
+}
+
+model Weekly089Plan {
+  id                    String              @id @default(cuid())
+  weekStart             DateTime            @db.Date
+  weekEnd               DateTime            @db.Date
+  status                ScheduleStatus      @default(DRAFT)
+  notes                 String?
+  specialsText          String?
+  infosText             String?
+  vaText                String?
+  birthdayText          String?
+  startTimesText        String?
+  changedStartTimesText String?
+  dayNotes              Json?
+  assignments           Plan089Assignment[]
+  swapRequests Plan089SwapRequest[]
+  publishedAt           DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@unique([weekStart])
+}
+
+model Plan089Assignment {
+  id         String        @id @default(cuid())
+  planId     String
+  plan       Weekly089Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  rowKey     String
+  dayIndex   Int
+  userId     String?
+  user       User?         @relation("Plan089Assignments", fields: [userId], references: [id])
+  customName String?       // Freitexteinträge bei manueller Planung
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([planId, rowKey, dayIndex])
+  @@index([planId])
+}
+
+model Plan089SwapRequest {
+  id         String        @id @default(cuid())
+  planId     String
+  plan       Weekly089Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  rowKey     String
+  dayIndex   Int
+  fromUserId String
+  fromUser   User          @relation("P089SwapFrom", fields: [fromUserId], references: [id])
+  toUserId   String?
+  toUser     User?         @relation("P089SwapTo", fields: [toUserId], references: [id])
+  mode       String        // 'SWAP' | 'GIVEAWAY'
+  reason     String
+  status     String        @default("PENDING") // PENDING | ACCEPTED | APPROVED | REJECTED | CANCELLED
+  adminNote  String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([planId])
+  @@index([fromUserId])
+}
+
+model VacationRequest {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startDate DateTime             @db.Date
+  endDate   DateTime             @db.Date
+  status    VacationRequestStatus @default(PENDING_APPROVAL)
+  note      String?
+  adminNote String?
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType @default(GENERAL)
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+}
