@@ -1,7 +1,7 @@
 {
-  "name": "nightclub-scheduler-backend",
+  "name": "089-planner-backend",
   "version": "1.0.0",
-  "description": "Nightclub Shift Scheduler - Backend API",
+  "description": "089 Planner - Backend API",
   "main": "dist/index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",

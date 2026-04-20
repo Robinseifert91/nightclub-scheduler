@@ -1,6 +1,6 @@
-# Nightclub Scheduler
+# 089 Planner
 
-Produktionsreife Web-Anwendung zur halbautomatischen Dienstplanerstellung für Nachtclubs.
+Produktionsreife Web-Anwendung zur halbautomatischen Dienstplanerstellung für Bar-Personal in München.
 
 ## Tech Stack
 
